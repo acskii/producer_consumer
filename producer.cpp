@@ -3,6 +3,8 @@
 #include <sys/mman.h>   // For shm_open, mmap, munmap, shm_unlink
 #include <sys/wait.h>
 #include <semaphore.h>
+#include <random>
+#include <time.h>
 
 #define SHM_NAME "/prod_con_shared"
 
@@ -84,6 +86,22 @@ SharedMemory* reserve_mem(int buffer_size) {
     return mem;
 } 
 
+// Print out logs to stderr
+void log(string& item, string& msg) {
+    struct timespec ts;
+    clock_gettime(CLOCK_REALTIME, &ts);
+
+    // Converts timestamp to calender time (for the date in log message example)
+    struct tm info;
+    localtime_r(&ts.tv_sec, &info);
+
+    // Create the date string
+    char date_buffer[32];
+    strftime(date_buffer, sizeof(date_buffer), "%m/%d/%Y %H:%M:%S", &info);
+
+    std::cerr << date_buffer << item << ": " << msg << "\n";
+}
+
 int main(int argc, char* argv[]) {
     if (argc < 6) {
         std::cerr << "Missing " << 5-argc << " arguments, got " << argc - 1 << "\n";
@@ -106,9 +124,6 @@ int main(int argc, char* argv[]) {
     // Create buffer shared memory
     // Create semaphores shared memory
     // sem_open()
-
-    // Buffer block must have both data and mark to indicate data or not
-    // mmap()
 
     return 0;
 }
