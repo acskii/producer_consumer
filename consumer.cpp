@@ -4,7 +4,10 @@
 #include <fcntl.h>      // For O_CREAT, O_RDWR
 #include <sys/mman.h>   // For shm_open, mmap, munmap, shm_unlink
 #include <sys/wait.h>
+#include <unistd.h>
 #include <semaphore.h>
+#include <string>
+#include <time.h>
 
 #define SHM_NAME "/prod_con_shared"
 
@@ -19,8 +22,8 @@ typedef struct {
     sem_t empty;
     sem_t full;
     sem_t mutex;
-    bool initial;
-    
+    bool initial;           // Helps determine if a process initialising the shared memory has finished
+
     BufferSlot slots[];
 } (SharedMemory);
 
@@ -67,12 +70,12 @@ SharedMemory* reserve_mem(int buffer_size) {
     } else {
         // Wait until the creator of shared memory initialises it for use
         while (mem->initial == false) {
-            sleep(1);
+            usleep(1000);
         }
     }
 
     return mem;
-} 
+}
 
 int main(int argc, char* argv[]) {
     if (argc < 2) {
