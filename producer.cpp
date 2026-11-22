@@ -4,6 +4,7 @@
 #include <sys/wait.h>
 #include <semaphore.h>
 #include <random>
+#include <string>
 #include <time.h>
 
 #define SHM_NAME "/prod_con_shared"
@@ -22,7 +23,7 @@ using namespace std;
 
 // The struct definition is the same in both consumer and producer
 typedef struct {
-    char commidity[11];     // 11 characters for 10 + EOF
+    char commodity[11];     // 11 characters for 10 + EOF
     double price;
     bool marked;            // Shows whether slot was written by producer or not    
 } (BufferSlot);
@@ -79,7 +80,7 @@ SharedMemory* reserve_mem(int buffer_size) {
     } else {
         // Wait until the creator of shared memory initialises it for use
         while (mem->initial == false) {
-            sleep(1);
+            usleep(1000);
         }
     }
 
@@ -87,7 +88,7 @@ SharedMemory* reserve_mem(int buffer_size) {
 } 
 
 // Print out logs to stderr
-void log(string& item, string& msg) {
+void log(const string& item, const string& msg) {
     struct timespec ts;
     clock_gettime(CLOCK_REALTIME, &ts);
 
@@ -121,9 +122,49 @@ int main(int argc, char* argv[]) {
 
     SharedMemory *mem = reserve_mem(buffer_size);
 
-    // Create buffer shared memory
-    // Create semaphores shared memory
-    // sem_open()
+    // Construct normal distribution
+    // Copied from: https://cplusplus.com/reference/random/normal_distribution/
+    std::default_random_engine generator;
+    std::normal_distribution<double> distribution(mean, sigma);
 
-    return 0;
+    // Main loop
+    while (true) {
+        // Generate price
+        double price = distribution(generator);
+        log(item, "generating a new value " + std::to_string(price));
+
+        // Wait until buffer can receive an item
+        sem_wait(&mem->empty);
+
+        // Get mutex
+        log(item, "trying to get mutex on shared buffer");
+        sem_wait(&mem->mutex);
+
+        // Loop through buffer to find an unmarked slot
+        for (int i = 0; i < buffer_size; i++) {
+            if (mem->slots[i].marked) continue;
+
+            // Write to slot
+            // Copy item string to slot character array
+            // Referenced from: https://www.geeksforgeeks.org/cpp/convert-string-char-array-cpp/
+            std::copy(item.begin(), item.end(), mem->slots[i].commodity);
+            mem->slots[i].commodity[item.size()] = '\0';
+
+            // Add price and mark slot
+            mem->slots[i].price = price;
+            mem->slots[i].marked = true;
+            log(item, "placing " + std::to_string(price) + " on shared buffer");
+            break;
+        }
+        
+        // Release mutex
+        sem_post(&mem->mutex);
+
+        // Signal to consumer
+        sem_post(&mem->full);
+
+        // sleep for interval
+        log(item, "sleeping for " + std::to_string(period) + " ms");
+        usleep(period * 1000);
+    }
 }
