@@ -10,7 +10,7 @@
 
 // The struct definition is the same in both consumer and producer
 typedef struct {
-    char commidity[11];     // 11 characters for 10 + EOF
+    char commodity[11];     // 11 characters for 10 + EOF
     double price;
     bool marked;            // Shows whether slot was written by producer or not    
 } (BufferSlot);
