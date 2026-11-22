@@ -3,6 +3,8 @@
 #include <sys/mman.h>   // For shm_open, mmap, munmap, shm_unlink
 #include <sys/wait.h>
 #include <semaphore.h>
+#include <unistd.h>
+#include <cerrno>
 #include <random>
 #include <string>
 #include <time.h>
@@ -100,12 +102,12 @@ void log(const string& item, const string& msg) {
     char date_buffer[32];
     strftime(date_buffer, sizeof(date_buffer), "%m/%d/%Y %H:%M:%S", &info);
 
-    std::cerr << date_buffer << item << ": " << msg << "\n";
+    std::cerr << date_buffer << " " << item << ": " << msg << "\n";
 }
 
 int main(int argc, char* argv[]) {
     if (argc < 6) {
-        std::cerr << "Missing " << 5-argc << " arguments, got " << argc - 1 << "\n";
+        std::cerr << "Missing " << 6-argc << " arguments, got " << argc - 1 << "\n";
         return 1;
     }
 
@@ -167,4 +169,6 @@ int main(int argc, char* argv[]) {
         log(item, "sleeping for " + std::to_string(period) + " ms");
         usleep(period * 1000);
     }
+
+    // Cleanup of shared memory and semaphores
 }
