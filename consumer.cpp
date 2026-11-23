@@ -27,6 +27,18 @@ typedef struct {
     BufferSlot slots[];
 } (SharedMemory);
 
+typedef struct {
+    char name[11];
+    double current_price = 0.0;
+    double avg_price = 0.0;
+    double prev_avg_price = 0.0;
+
+    // Record 4 past readings for average with current_price
+    double history[4] = {0.0, 0.0, 0.0, 0.0};
+    int history_index = 0;
+} (Commodity);
+
+
 SharedMemory* reserve_mem(int buffer_size) {
     // Referencing EX2
     // Added O_EXCL to give an errno of EEXIST if the shared memory was created by another producer or consumer
@@ -77,6 +89,52 @@ SharedMemory* reserve_mem(int buffer_size) {
     return mem;
 }
 
+// Function to display the price board here
+void print_board(const Commodity* commodities[]) {
+    std::string border = "+-------------+------------+------------+";
+
+    // Clear screen
+    // From assignment sheet
+    printf("\e[1;1H\e[2J");    
+    printf("%s\n", border);
+    printf("| %-11s | %-10s | %-10s |\n", "Currency", "Price", "AvgPrice");
+    printf("%s\n", border);
+
+    // 11 is the number of commodities
+    for (int i = 0; i < 11; i++) {
+        double current = commodities[i]->current_price;
+        double avg = commodities[i]->avg_price;
+        double prev_avg = commodities[i]->prev_avg_price;
+        double prev = commodities[i]->history[0];
+
+        // No price has been set before
+        bool initial = current == 0.0 && prev == 0.0;
+
+        // Has recorded a previous value in history or not
+        bool has_prev = current > 0.0 && prev > 0.0;
+        
+        // Calculations to determine which arrows to show
+        bool down = has_prev && current < prev;
+        bool up = has_prev && current > prev;
+        bool avg_down = prev_avg > 0.0 && avg < prev_avg;
+        bool avg_up = prev_avg > 0.0 && avg > prev_avg;
+
+        // Prepare arrows
+        const char* current_arrow = initial ? " " : (up ? "\xE2\x86\x91" : (down ? "\xE2\x86\x93" : " "));
+        const char* avg_arrow = avg ? " " : (avg_up ? "\xE2\x86\x91" : (avg_down ? "\xE2\x86\x93" : " "));
+        
+        // Prepare colors
+        const char* current_color = down ? "\033[1;31m" : (up ? "\033[;32m" : "\033[36m");
+        const char* avg_color = avg_down ? "\033[1;31m" : (avg_up ? "\033[;32m" : "\033[36m");
+
+        // RESET COLOR: \033[0m
+        printf("| %-11s | %s%7.2lf%s%s | %s%7.2lf%s%s |\n", commodities[i]->name, current_color, current, current_arrow, "\033[0m", avg_color, avg, avg_arrow, "\033[0m");
+    }
+
+    printf("%s\n", border);
+    fflush(stdout);
+}
+
 int main(int argc, char* argv[]) {
     if (argc < 2) {
         std::cerr << "Missing " << 1-argc << " arguments, got " << argc - 1 << "\n";
@@ -87,5 +145,28 @@ int main(int argc, char* argv[]) {
 
     SharedMemory *mem = reserve_mem(buffer_size);
 
-    return 0;
+    // Setup history for average calculations here
+
+    while (true) {
+        // Wait until buffer has an item stored
+        sem_wait(&mem->full);
+
+        // Get mutex
+        sem_wait(&mem->mutex);
+
+        // Loop through buffer to find an unmarked slot
+        for (int i = 0; i < buffer_size; i++) {
+            if (mem->slots[i].marked) {
+                // Consume item here
+            }
+        }
+        
+        // Release mutex
+        sem_post(&mem->mutex);
+
+        // Signal to producer
+        sem_post(&mem->empty);
+    }
+
+    // Cleanup of shared memory and semaphores
 }
