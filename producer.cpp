@@ -27,7 +27,7 @@ using namespace std;
 typedef struct {
     char commodity[11];     // 11 characters for 10 + EOF
     double price;
-    bool marked;            // Shows whether slot was written by producer or not    
+    // bool marked;            // Shows whether slot was written by producer or not    
 } (BufferSlot);
 
 typedef struct {
@@ -36,6 +36,9 @@ typedef struct {
     sem_t mutex;
     bool initial;           // Helps determine if a process initialising the shared memory has finished
 
+    // Setting up queue
+    int start;
+    int end;
     BufferSlot slots[];
 } (SharedMemory);
 
@@ -75,10 +78,12 @@ SharedMemory* reserve_mem(int buffer_size) {
         sem_init(&mem->empty, 1, buffer_size);
         sem_init(&mem->full, 1, 0);
         sem_init(&mem->mutex, 1, 1);
-        for (int i = 0; i < buffer_size; i++) {
-            mem->slots[i].marked = false; 
-        }
+        // for (int i = 0; i < buffer_size; i++) {
+        //     mem->slots[i].marked = false; 
+        // }
         mem->initial = true;
+        mem->start = 0;
+        mem->end = 0;
     } else {
         // Wait until the creator of shared memory initialises it for use
         while (mem->initial == false) {
@@ -142,22 +147,17 @@ int main(int argc, char* argv[]) {
         log(item, "trying to get mutex on shared buffer");
         sem_wait(&mem->mutex);
 
-        // Loop through buffer to find an unmarked slot
-        for (int i = 0; i < buffer_size; i++) {
-            if (mem->slots[i].marked) continue;
+        // Write to end of queue
+        // Copy item string to slot character array
+        // Referenced from: https://www.geeksforgeeks.org/cpp/convert-string-char-array-cpp/
+        std::copy(item.begin(), item.end(), mem->slots[mem->end].commodity);
+        mem->slots[mem->end].commodity[item.size()] = '\0';
 
-            // Write to slot
-            // Copy item string to slot character array
-            // Referenced from: https://www.geeksforgeeks.org/cpp/convert-string-char-array-cpp/
-            std::copy(item.begin(), item.end(), mem->slots[i].commodity);
-            mem->slots[i].commodity[item.size()] = '\0';
-
-            // Add price and mark slot
-            mem->slots[i].price = price;
-            mem->slots[i].marked = true;
-            log(item, "placing " + std::to_string(price) + " on shared buffer");
-            break;
-        }
+        // Add price and mark slot
+        mem->slots[mem->end].price = price;
+        // mem->slots[mem->end].marked = true;
+        mem->end = (mem->end + 1) % buffer_size;
+        log(item, "placing " + std::to_string(price) + " on shared buffer");
         
         // Release mutex
         sem_post(&mem->mutex);
