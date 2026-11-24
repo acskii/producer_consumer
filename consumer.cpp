@@ -4,6 +4,7 @@
 #include <fcntl.h>      // For O_CREAT, O_RDWR
 #include <sys/mman.h>   // For shm_open, mmap, munmap, shm_unlink
 #include <sys/wait.h>
+#include <cstring>
 #include <unistd.h>
 #include <semaphore.h>
 #include <string>
@@ -142,6 +143,10 @@ void print_board(const Commodity* commodities[]) {
     fflush(stdout);
 }
 
+void update_commodity(Commodity* c, double new_price) {
+    
+}
+
 int main(int argc, char* argv[]) {
     if (argc < 2) {
         std::cerr << "Missing " << 1-argc << " arguments, got " << argc - 1 << "\n";
@@ -159,7 +164,7 @@ int main(int argc, char* argv[]) {
     for (int i = 0; i < 11; i++) {
         commodities[i] = new Commodity();
         
-        std::copy(commodity_names[i].begin(), commodity_names[i].end(), commodities[i]->name);
+        copy(commodity_names[i].begin(), commodity_names[i].end(), commodities[i]->name);
         commodities[i]->name[sizeof(commodity_names[i].size()) - 1] = '\0';
     }
 
@@ -173,13 +178,28 @@ int main(int argc, char* argv[]) {
         // Get mutex
         sem_wait(&mem->mutex);
 
-        
-        
+        // Consume one item
+        // Save it to later display on board
+        BufferSlot slot = mem->slots[mem->start];
+        mem->start = (mem->start + 1) % buffer_size;
+    
         // Release mutex
         sem_post(&mem->mutex);
 
         // Signal to producer
         sem_post(&mem->empty);
+
+        // Find commodity in records and update it for display
+        for (int i = 0; i < 11; i++) {
+            if (strcmp(commodities[i]->name, slot.commodity) != -1) {
+                // Update board
+                update_commodity(commodities[i], slot.price);
+
+                // Display new board
+                print_board(commodities);
+                break;
+            }
+        }
     }
 
     // Cleanup of shared memory and semaphores
