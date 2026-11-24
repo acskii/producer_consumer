@@ -30,16 +30,18 @@ typedef struct {
     BufferSlot slots[];
 } (SharedMemory);
 
-typedef struct {
+struct Commodity {
     char name[11];
     double current_price = 0.0;
+    double prev_price = 0.0;
     double avg_price = 0.0;
     double prev_avg_price = 0.0;
 
     // Record 4 past readings for average with current_price
     double history[4] = {0.0, 0.0, 0.0, 0.0};
     int history_index = 0;
-} (Commodity);
+    int count = 0;          // Number of readings recorded in history
+};
 
 SharedMemory* reserve_mem(int buffer_size) {
     // Referencing EX2
@@ -73,6 +75,7 @@ SharedMemory* reserve_mem(int buffer_size) {
     close(shm_fd);
 
     if (creator) {
+        mem->initial = false;
         // Initialise semaphores for the first time
         sem_init(&mem->empty, 1, buffer_size);
         sem_init(&mem->full, 1, 0);
@@ -150,11 +153,20 @@ int main(int argc, char* argv[]) {
     SharedMemory *mem = reserve_mem(buffer_size);
 
     // Setup commodities
-    Commodity* commodities[11] = {};
+    std::string commodity_names[11] = {"ALUMINIUM", "COPPER", "COTTON", "CRUDEOIL", "GOLD", "LEAD", "MENTHAOIL", "NATURALGAS", "NICKEL", "SILVER", "ZINC"};
+    Commodity* commodities[11];
+
+    for (int i = 0; i < 11; i++) {
+        commodities[i] = new Commodity();
+        
+        std::copy(commodity_names[i].begin(), commodity_names[i].end(), commodities[i]->name);
+        commodities[i]->name[sizeof(commodity_names[i].size()) - 1] = '\0';
+    }
+
+    // Print initial board
+    print_board(commodities);
 
     while (true) {
-        // Print board
-        
         // Wait until buffer has an item stored
         sem_wait(&mem->full);
 
