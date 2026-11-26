@@ -17,7 +17,6 @@
 typedef struct {
     char commodity[11];     // 11 characters for 10 + EOF
     double price;
-    // bool marked;            // Shows whether slot was written by producer or not    
 } (BufferSlot);
 
 typedef struct {
@@ -56,6 +55,7 @@ SharedMemory* reserve_mem(int buffer_size) {
         creator = true;
         if (ftruncate(shm_fd, mem_size) == -1) {
             perror("ftruncate failed");
+            shm_unlink(SHM_NAME);
             exit(1);
         }
     } else if (errno == EEXIST) {
@@ -82,9 +82,6 @@ SharedMemory* reserve_mem(int buffer_size) {
         sem_init(&mem->empty, 1, buffer_size);
         sem_init(&mem->full, 1, 0);
         sem_init(&mem->mutex, 1, 1);
-        // for (int i = 0; i < buffer_size; i++) {
-        //     mem->slots[i].marked = false; 
-        // }
         mem->initial = true;
         mem->start = 0;
         mem->end = 0;
@@ -100,13 +97,13 @@ SharedMemory* reserve_mem(int buffer_size) {
 
 // Function to display the price board here
 void print_board(Commodity* const commodities[]) {
-    const char* border = "+---------------------------------------+";
+    const char* border = "+--------------------------------------+";
 
     // Clear screen
     // From assignment sheet
-    std::cout << "\033[2J\033[1;1H";    
+    printf("\033[1;1H\033[2J");   
     printf("%s\n", border);
-    printf("| %-11s |  %-10s|  %-10s|\n", "Currency", "Price", "AvgPrice");
+    printf("| %-14s|  %-7s|  %-10s|\n", "Currency", "Price", "AvgPrice");
     printf("%s\n", border);
 
     // 11 is the number of commodities
@@ -137,8 +134,12 @@ void print_board(Commodity* const commodities[]) {
         const char* current_color = initial ? "\033[36m" : (down ? "\033[1;31m" : (up ? "\033[;32m" : "\033[36m"));
         const char* avg_color = initial ? "\033[36m" : (avg_down ? "\033[1;31m" : (avg_up ? "\033[;32m" : "\033[36m"));
 
+        // Column padding
+        int price_pad = 9 - 2 - std::to_string(current).length() - 4 - 1;
+        int avg_pad = 12 - 3 - std::to_string(avg).length() - 4 - 1;
+
         // RESET COLOR: \033[0m
-        printf("| %-11s | %s%7.2lf%s%s   | %s%7.2lf%s%s   |\n", commodities[i]->name, current_color, current, current_arrow, "\033[0m", avg_color, avg, avg_arrow, "\033[0m");
+        printf("| %-14s| %s%7.2lf%s%s|  %s%7.2lf%s%s  |\n", commodities[i]->name, current_color, current, current_arrow, "\033[0m", avg_color, avg, avg_arrow, "\033[0m");
     }
 
     printf("%s\n", border);
@@ -169,6 +170,22 @@ void update_commodity(Commodity* c, double new_price) {
     c->count++;
 }
 
+// Flag to check whether CTRL+C was pressed or not
+// Uses sig_atomic_t for atomic operation without interruption
+// Uses volatile for insurance of value change on signal, not to give a cached value
+// References Google Search AI
+volatile sig_atomic_t stop = 0;
+
+void on_signal(int sig) { stop = 1; }
+
+void setup_handler() {
+    struct sigaction sigact;
+    sigact.sa_handler = on_signal;
+    sigemptyset(&sigact.sa_mask);
+    sigact.sa_flags = 0;    // No SA_RESTART
+    sigaction(SIGINT, &sigact, NULL);       // runs handler on_signal on CTRL+C press
+}
+
 int main(int argc, char* argv[]) {
     if (argc < 2) {
         std::cerr << "Missing " << 1-argc << " arguments, got " << argc - 1 << "\n";
@@ -178,6 +195,9 @@ int main(int argc, char* argv[]) {
     int buffer_size = std::stoi(argv[1]);
 
     SharedMemory *mem = reserve_mem(buffer_size);
+
+    // Setup SIGACTION handler
+    setup_handler();
 
     // Setup commodities
     std::string commodity_names[11] = {"ALUMINIUM", "COPPER", "COTTON", "CRUDEOIL", "GOLD", "LEAD", "MENTHAOIL", "NATURALGAS", "NICKEL", "SILVER", "ZINC"};
@@ -193,7 +213,7 @@ int main(int argc, char* argv[]) {
     // Print initial board
     print_board(commodities);
 
-    while (true) {
+    while (!stop) {
         // Wait until buffer has an item stored
         sem_wait(&mem->full);
 
@@ -225,4 +245,7 @@ int main(int argc, char* argv[]) {
     }
 
     // Cleanup of shared memory and semaphores
+    munmap(mem, sizeof(SharedMemory) + (sizeof(BufferSlot) * buffer_size));
+    shm_unlink(SHM_NAME);
+    return 0;
 }

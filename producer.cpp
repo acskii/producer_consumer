@@ -27,7 +27,6 @@ using namespace std;
 typedef struct {
     char commodity[11];     // 11 characters for 10 + EOF
     double price;
-    // bool marked;            // Shows whether slot was written by producer or not    
 } (BufferSlot);
 
 typedef struct {
@@ -53,6 +52,7 @@ SharedMemory* reserve_mem(int buffer_size) {
         creator = true;
         if (ftruncate(shm_fd, mem_size) == -1) {
             perror("ftruncate failed");
+            shm_unlink(SHM_NAME);
             exit(1);
         }
     } else if (errno == EEXIST) {
@@ -78,9 +78,6 @@ SharedMemory* reserve_mem(int buffer_size) {
         sem_init(&mem->empty, 1, buffer_size);
         sem_init(&mem->full, 1, 0);
         sem_init(&mem->mutex, 1, 1);
-        // for (int i = 0; i < buffer_size; i++) {
-        //     mem->slots[i].marked = false; 
-        // }
         mem->initial = true;
         mem->start = 0;
         mem->end = 0;
@@ -110,6 +107,22 @@ void log(const string& item, const string& msg) {
     std::cerr << date_buffer << " " << item << ": " << msg << "\n";
 }
 
+// Flag to check whether CTRL+C was pressed or not
+// Uses sig_atomic_t for atomic operation without interruption
+// Uses volatile for insurance of value change on signal, not to give a cached value
+// References Google Search AI
+volatile sig_atomic_t stop = 0;
+
+void on_signal(int sig) { stop = 1; }
+
+void setup_handler() {
+    struct sigaction sigact;
+    sigact.sa_handler = on_signal;
+    sigemptyset(&sigact.sa_mask);
+    sigact.sa_flags = 0;    // No SA_RESTART
+    sigaction(SIGINT, &sigact, NULL);       // runs handler on_signal on CTRL+C press
+}
+
 int main(int argc, char* argv[]) {
     if (argc < 6) {
         std::cerr << "Missing " << 6-argc << " arguments, got " << argc - 1 << "\n";
@@ -135,7 +148,7 @@ int main(int argc, char* argv[]) {
     std::normal_distribution<double> distribution(mean, sigma);
 
     // Main loop
-    while (true) {
+    while (!stop) {
         // Generate price
         double price = distribution(generator);
         log(item, "generating a new value " + std::to_string(price));
@@ -155,7 +168,6 @@ int main(int argc, char* argv[]) {
 
         // Add price and mark slot
         mem->slots[mem->end].price = price;
-        // mem->slots[mem->end].marked = true;
         mem->end = (mem->end + 1) % buffer_size;
         log(item, "placing " + std::to_string(price) + " on shared buffer");
         
@@ -171,4 +183,6 @@ int main(int argc, char* argv[]) {
     }
 
     // Cleanup of shared memory and semaphores
+    munmap(mem, sizeof(SharedMemory) + (sizeof(BufferSlot) * buffer_size));
+    return 0;
 }
