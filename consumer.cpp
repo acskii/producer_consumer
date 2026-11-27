@@ -170,22 +170,6 @@ void update_commodity(Commodity* c, double new_price) {
     c->count++;
 }
 
-// Flag to check whether CTRL+C was pressed or not
-// Uses sig_atomic_t for atomic operation without interruption
-// Uses volatile for insurance of value change on signal, not to give a cached value
-// References Google Search AI
-volatile sig_atomic_t stop = 0;
-
-void on_signal(int sig) { stop = 1; }
-
-void setup_handler() {
-    struct sigaction sigact;
-    sigact.sa_handler = on_signal;
-    sigemptyset(&sigact.sa_mask);
-    sigact.sa_flags = 0;    // No SA_RESTART
-    sigaction(SIGINT, &sigact, NULL);       // runs handler on_signal on CTRL+C press
-}
-
 int main(int argc, char* argv[]) {
     if (argc < 2) {
         std::cerr << "Missing " << 1-argc << " arguments, got " << argc - 1 << "\n";
@@ -195,9 +179,6 @@ int main(int argc, char* argv[]) {
     int buffer_size = std::stoi(argv[1]);
 
     SharedMemory *mem = reserve_mem(buffer_size);
-
-    // Setup SIGACTION handler
-    setup_handler();
 
     // Setup commodities
     std::string commodity_names[11] = {"ALUMINIUM", "COPPER", "COTTON", "CRUDEOIL", "GOLD", "LEAD", "MENTHAOIL", "NATURALGAS", "NICKEL", "SILVER", "ZINC"};
@@ -213,7 +194,7 @@ int main(int argc, char* argv[]) {
     // Print initial board
     print_board(commodities);
 
-    while (!stop) {
+    while (true) {
         // Wait until buffer has an item stored
         sem_wait(&mem->full);
 
@@ -245,7 +226,7 @@ int main(int argc, char* argv[]) {
     }
 
     // Cleanup of shared memory and semaphores
-    munmap(mem, sizeof(SharedMemory) + (sizeof(BufferSlot) * buffer_size));
-    shm_unlink(SHM_NAME);
-    return 0;
+    // munmap(mem, sizeof(SharedMemory) + (sizeof(BufferSlot) * buffer_size));
+    // shm_unlink(SHM_NAME);
+    // return 0;
 }
