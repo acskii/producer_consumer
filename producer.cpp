@@ -8,6 +8,7 @@
 #include <string>
 #include <time.h>
 #include <signal.h>
+#include <iomanip>
 
 #define SHM_NAME "/prod_con_shared"
 
@@ -145,11 +146,15 @@ int main(int argc, char* argv[]) {
     std::default_random_engine generator;
     std::normal_distribution<double> distribution(mean, sigma);
 
+    cout << fixed << setprecision(2);
+
     // Main loop
     while (!stop) {
         // Generate price
         double price = distribution(generator);
-        log_msg(item, "generating a new value " + std::to_string(price));
+        char msg[100];
+        snprintf(msg, sizeof(msg), "generating a new value %.2f", price);
+        log_msg(item,  msg);
 
         // Wait until buffer can receive an item
         // break if CTRL + C was pressed
@@ -168,7 +173,8 @@ int main(int argc, char* argv[]) {
         // Add price and mark slot
         mem->slots[mem->end].price = price;
         mem->end = (mem->end + 1) % buffer_size;
-        log_msg(item, "placing " + std::to_string(price) + " on shared buffer");
+        snprintf(msg, sizeof(msg), "placing %.2f on shared buffer", price);
+        log_msg(item, msg);
         
         // Release mutex
         sem_post(&mem->mutex);
