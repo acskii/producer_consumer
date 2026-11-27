@@ -133,11 +133,7 @@ void print_board(Commodity* const commodities[]) {
         // Prepare colors
         const char* current_color = initial ? "\033[36m" : (down ? "\033[1;31m" : (up ? "\033[;32m" : "\033[36m"));
         const char* avg_color = initial ? "\033[36m" : (avg_down ? "\033[1;31m" : (avg_up ? "\033[;32m" : "\033[36m"));
-
-        // Column padding
-        int price_pad = 9 - 2 - std::to_string(current).length() - 4 - 1;
-        int avg_pad = 12 - 3 - std::to_string(avg).length() - 4 - 1;
-
+        
         // RESET COLOR: \033[0m
         printf("| %-14s| %s%7.2lf%s%s|  %s%7.2lf%s%s  |\n", commodities[i]->name, current_color, current, current_arrow, "\033[0m", avg_color, avg, avg_arrow, "\033[0m");
     }
