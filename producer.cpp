@@ -95,7 +95,8 @@ void log_msg(const string& item, const string& msg) {
     char date_buffer[32];
     strftime(date_buffer, sizeof(date_buffer), "%m/%d/%Y %H:%M:%S", &info);
 
-    std::cerr << date_buffer << " " << item << ": " << msg << "\n";
+    std::string line = std::string(date_buffer) + " " + item + ": " + msg + "\n";
+    std::cerr << line;
 }
 
 // Flag to check whether CTRL+C was pressed or not
