@@ -130,6 +130,11 @@ int main(int argc, char* argv[]) {
     int period = stoi(argv[4]);
     int buffer_size = stoi(argv[5]);
 
+    if (buffer_size <= 0) {
+        std::cerr << "Buffer size must be a positive integer\n";
+        return 1;
+    }
+
     SharedMemory *mem = reserve_mem(buffer_size);
 
     // Setup handlers

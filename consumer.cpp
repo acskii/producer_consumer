@@ -189,6 +189,11 @@ int main(int argc, char* argv[]) {
 
     int buffer_size = std::stoi(argv[1]);
 
+    if (buffer_size <= 0) {
+        std::cerr << "Buffer size must be a positive integer\n";
+        return 1;
+    }
+
     SharedMemory *mem = reserve_mem(buffer_size);
 
     // Setup handlers
