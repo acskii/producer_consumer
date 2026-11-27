@@ -9,6 +9,7 @@
 #include <cerrno>
 #include <time.h>
 #include <signal.h>
+#include <algorithm>
 
 #define SHM_NAME "/prod_con_shared"
 
@@ -183,7 +184,7 @@ void setup_handler() {
 
 int main(int argc, char* argv[]) {
     if (argc < 2) {
-        std::cerr << "Missing " << 1-argc << " arguments, got " << argc - 1 << "\n";
+        std::cerr << "Missing " << 2-argc << " arguments, got " << argc - 1 << "\n";
         return 1;
     }
 
@@ -216,7 +217,7 @@ int main(int argc, char* argv[]) {
     while (!stop) {
         // Wait until buffer can receive an item
         // break if CTRL + C was pressed
-        if (sem_wait(&mem->empty) == -1) break;
+        if (sem_wait(&mem->full) == -1) break;
 
         // Get mutex
         sem_wait(&mem->mutex);
