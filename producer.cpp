@@ -67,9 +67,9 @@ SharedMemory* reserve_mem(int buffer_size) {
         sem_init(&mem->empty, 1, buffer_size);
         sem_init(&mem->full, 1, 0);
         sem_init(&mem->mutex, 1, 1);
-        mem->initial = true;
         mem->start = 0;
         mem->end = 0;
+        mem->initial = true;
     } else {
         // Wait until the creator of shared memory initialises it for use
         while (mem->initial == false) {
@@ -106,8 +106,8 @@ int main(int argc, char* argv[]) {
     std::string item = argv[1];
 
     // Cast arguments to doubles
-    double mean = stof(argv[2]);
-    double sigma = stof(argv[3]);
+    double mean = stod(argv[2]);
+    double sigma = stod(argv[3]);
 
     // Cast arguments to integers
     int period = stoi(argv[4]);
