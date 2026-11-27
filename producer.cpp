@@ -7,6 +7,7 @@
 #include <random>
 #include <string>
 #include <time.h>
+#include <signal.h>
 
 #define SHM_NAME "/prod_con_shared"
 
@@ -96,6 +97,22 @@ void log_msg(const string& item, const string& msg) {
     std::cerr << date_buffer << " " << item << ": " << msg << "\n";
 }
 
+// Flag to check whether CTRL+C was pressed or not
+// Uses sig_atomic_t for atomic operation without interruption
+// Uses volatile for insurance of value change on signal, not to give a cached value
+// References Google Search AI
+volatile sig_atomic_t stop = 0;
+
+void on_signal(int) { stop = 1; }
+
+void setup_handler() {
+    struct sigaction sigact;
+    sigact.sa_handler = on_signal;
+    sigemptyset(&sigact.sa_mask);
+    sigact.sa_flags = 0;    // No SA_RESTART
+    sigaction(SIGINT, &sigact, NULL);       // runs handler on_signal on CTRL+C press
+}
+
 int main(int argc, char* argv[]) {
     if (argc < 6) {
         std::cerr << "Missing " << 6-argc << " arguments, got " << argc - 1 << "\n";
@@ -115,19 +132,23 @@ int main(int argc, char* argv[]) {
 
     SharedMemory *mem = reserve_mem(buffer_size);
 
+    // Setup handlers
+    setup_handler();
+
     // Construct normal distribution
     // Copied from: https://cplusplus.com/reference/random/normal_distribution/
     std::default_random_engine generator;
     std::normal_distribution<double> distribution(mean, sigma);
 
     // Main loop
-    while (true) {
+    while (!stop) {
         // Generate price
         double price = distribution(generator);
         log_msg(item, "generating a new value " + std::to_string(price));
 
         // Wait until buffer can receive an item
-        sem_wait(&mem->empty);
+        // break if CTRL + C was pressed
+        if (sem_wait(&mem->empty) == -1) break;
 
         // Get mutex
         log_msg(item, "trying to get mutex on shared buffer");
@@ -156,6 +177,6 @@ int main(int argc, char* argv[]) {
     }
 
     // Cleanup of shared memory and semaphores
-    // munmap(mem, sizeof(SharedMemory) + (sizeof(BufferSlot) * buffer_size));
-    // return 0;
+    munmap(mem, sizeof(SharedMemory) + (sizeof(BufferSlot) * buffer_size));
+    return 0;
 }
