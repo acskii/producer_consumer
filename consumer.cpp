@@ -3,10 +3,8 @@
 #include <semaphore.h>
 #include <fcntl.h>      // For O_CREAT, O_RDWR
 #include <sys/mman.h>   // For shm_open, mmap, munmap, shm_unlink
-#include <sys/wait.h>
 #include <cstring>
 #include <unistd.h>
-#include <semaphore.h>
 #include <string>
 #include <cerrno>
 #include <time.h>

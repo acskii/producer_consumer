@@ -1,7 +1,6 @@
 #include <iostream>
 #include <fcntl.h>      // For O_CREAT, O_RDWR
 #include <sys/mman.h>   // For shm_open, mmap, munmap, shm_unlink
-#include <sys/wait.h>
 #include <semaphore.h>
 #include <unistd.h>
 #include <cerrno>
@@ -12,16 +11,6 @@
 #define SHM_NAME "/prod_con_shared"
 
 using namespace std;
-
-// Plan for the program logic
-// Need logging to stderr (follow similar message structure for the test cases :p)
-// [1] Obtain arguments
-// [2] Based on size of buffer, create a buffer in shared memory between consumer and producers
-// [2.5] Either can set up the buffer, and both should have access to same shared memory (?)
-// [3] Store the semaphores someplace shared between consumer and producers (empty, full, mutex)
-// While true:
-// [4] Have the producer wait on empty then wait on mutex to add one item to buffer
-// [5] Add only to marked location in buffer, then mark it, then let go of mutex and signal full for consumer
 
 // The struct definition is the same in both consumer and producer
 typedef struct {
@@ -92,7 +81,7 @@ SharedMemory* reserve_mem(int buffer_size) {
 } 
 
 // Print out logs to stderr
-void log(const string& item, const string& msg) {
+void log_msg(const string& item, const string& msg) {
     struct timespec ts;
     clock_gettime(CLOCK_REALTIME, &ts);
 
@@ -117,12 +106,12 @@ int main(int argc, char* argv[]) {
     std::string item = argv[1];
 
     // Cast arguments to doubles
-    double mean = std::stof(argv[2]);
-    double sigma = std::stof(argv[3]);
+    double mean = stof(argv[2]);
+    double sigma = stof(argv[3]);
 
     // Cast arguments to integers
-    int period = std::stoi(argv[4]);
-    int buffer_size = std::stoi(argv[5]);
+    int period = stoi(argv[4]);
+    int buffer_size = stoi(argv[5]);
 
     SharedMemory *mem = reserve_mem(buffer_size);
 
@@ -135,13 +124,13 @@ int main(int argc, char* argv[]) {
     while (true) {
         // Generate price
         double price = distribution(generator);
-        log(item, "generating a new value " + std::to_string(price));
+        log_msg(item, "generating a new value " + std::to_string(price));
 
         // Wait until buffer can receive an item
         sem_wait(&mem->empty);
 
         // Get mutex
-        log(item, "trying to get mutex on shared buffer");
+        log_msg(item, "trying to get mutex on shared buffer");
         sem_wait(&mem->mutex);
 
         // Write to end of queue
@@ -153,7 +142,7 @@ int main(int argc, char* argv[]) {
         // Add price and mark slot
         mem->slots[mem->end].price = price;
         mem->end = (mem->end + 1) % buffer_size;
-        log(item, "placing " + std::to_string(price) + " on shared buffer");
+        log_msg(item, "placing " + std::to_string(price) + " on shared buffer");
         
         // Release mutex
         sem_post(&mem->mutex);
@@ -162,7 +151,7 @@ int main(int argc, char* argv[]) {
         sem_post(&mem->full);
 
         // sleep for interval
-        log(item, "sleeping for " + std::to_string(period) + " ms");
+        log_msg(item, "sleeping for " + std::to_string(period) + " ms");
         usleep(period * 1000);
     }
 
