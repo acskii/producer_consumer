@@ -40,3 +40,7 @@ producer: producer.o
 .PHONY: clean
 clean: ## Clean up compiled files
 	rm -f $(OBJS) $(TARGETS)
+
+.PHONY: reset
+reset:
+	rm -f /dev/shm/prod_con_shared
