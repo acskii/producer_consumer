@@ -9,6 +9,7 @@
 #include <time.h>
 #include <signal.h>
 #include <iomanip>
+#include <algorithm>
 
 #define SHM_NAME "/prod_con_shared"
 
@@ -123,6 +124,10 @@ int main(int argc, char* argv[]) {
 
     // Obtain arguments
     std::string item = argv[1];
+
+    // Make commodity name uppercase
+    // Copied from https://stackoverflow.com/questions/735204/convert-a-string-in-c-to-upper-case
+    std::transform(item.begin(), item.end(), item.begin(), ::toupper);
 
     // Cast arguments to doubles
     double mean = stod(argv[2]);
