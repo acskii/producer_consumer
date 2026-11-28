@@ -189,7 +189,7 @@ int main(int argc, char* argv[]) {
         sem_post(&mem->full);
 
         // sleep for interval
-        log_msg(item, "sleeping for " + std::to_string(period) + " ms");
+        log_msg(item, "sleeping for " + std::to_string(period) + " ms\n");
         usleep(period * 1000);
     }
 
